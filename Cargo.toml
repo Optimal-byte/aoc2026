@@ -1,0 +1,23 @@
+[package]
+name = "aoc2026"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+utils = { git = "https://github.com/Optimal-byte/utils.git", features = ["par", "simd"] }
+ident-sub = { git = "https://github.com/Optimal-byte/Ident-sub.git" }
+
+[dev-dependencies]
+criterion = "0.8.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.bench]
+lto = "thin"
+codegen-units = 1
+
+[[bench]]
+name = "adv_bench"
+harness = false

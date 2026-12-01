@@ -1,0 +1,44 @@
+// use std::mem::{self, MaybeUninit};
+use std::simd::prelude::*;
+// use std::sync::atomic;
+// use utils::par::ParallelIterator;
+// use utils::*;
+
+pub mod day_1;
+pub mod day_10;
+pub mod day_11;
+pub mod day_12;
+pub mod day_2;
+pub mod day_3;
+pub mod day_4;
+pub mod day_5;
+pub mod day_6;
+pub mod day_7;
+pub mod day_8;
+pub mod day_9;
+
+// This is simply to make sure I don't break the solutions while optimising.
+// Of course these tests are only valid with my specific puzzle inputs.
+#[cfg(test)]
+mod tests {
+    use crate::INPS;
+
+    macro_rules! test_day {
+        ( $day:ident, $inp:expr, $p1:literal, $p2:literal ) => {
+            #[test]
+            fn $day() {
+                let (a, b) = super::$day::solve($inp);
+                assert_eq!(a, $p1, "Part 1 result didn't match");
+                assert_eq!(b, $p2, "Part 2 result didn't match");
+            }
+        };
+    }
+
+    test_day!(day_1, &INPS[0], 43206436, 69086280);
+
+    // #[test]
+    // fn day_12() {
+    //     let res = super::day_12::solve(&INPS[11]);
+    //     assert_eq!(res, 0, "Final result doesn't match");
+    // }
+}
