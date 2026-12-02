@@ -32,6 +32,8 @@ Since all numbers in the input are 3 digits long and seperated by newlines, this
 Time: 1.3538 µs
 
 ### Day 2
-Nothing too interesting. I keep track of how far along the cycle the robot is and add six if the difference to the next one is less than 1. For part 2, you can count up how many of each waypoint there are and then go to them in this order: rvbgyo. Adding 6 * "number of this waypoint - 1" slightly speeds things up since the distance between 2 of the same colour waypoint is always 6.
+Nothing too interesting. I keep track of how far along the cycle the robot is and add six if the difference to the next one is less than 1. For part 2, the solution is almost instantaneous. The optimal ordering is always of the form: all r, all v, all b, all g, all y, all o. Within a group of a letter, all the distances are 6. Stepping down to the next group is 5. If a colour is skipped (not at the end), the jump to the one after decreases by 1. So the distance is 6 * len - ("number of step downs" + "number of skipped colours"). If a colour is skipped (not at the end), then step downs decrease by 1 and skips increases by 1. This cancels out so a skipped colour in the middle has no effect on the total of stepdowns + skips. Taking skips=0, you can observe that stepdowns + skips = the index of the last appearing colour. For example, if o is present then the value is 5. Adding a bitmap to the part 1 loop and then calling leading 0s on it to find the last colour position means we can calculate part 2 in one line:
 
-Time: 554.36 ns
+prog.len() * 6 - (7 - bmp.leading_zeros()) where bmp is 8 bits. 
+
+Time: 438.73 ns
