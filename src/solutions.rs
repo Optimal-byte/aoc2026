@@ -34,7 +34,9 @@ mod tests {
         };
     }
 
-    test_day!(day_1, &INPS[0], 43206436, 69086280);
+    test_day!(day_1, &INPS[0], 112105312, 142554384);
+    test_day!(day_2, &INPS[1], 3840, 6493);
+
 
     // #[test]
     // fn day_12() {

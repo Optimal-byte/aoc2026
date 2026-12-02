@@ -10,7 +10,7 @@ pub static INPS: LazyLock<Vec<String>> = LazyLock::new(|| {
         .expect("Failed to load puzzle inputs")
 });
 
-pub const DAYS_AVAILABLE: usize = 1;
+pub const DAYS_AVAILABLE: usize = 2;
 
 pub mod solutions;
 
@@ -19,7 +19,7 @@ pub mod output_sols {
 
     const DAY_MAP: [&'static str; 12] = [
         "Dusty Shed",
-        "Unknown",
+        "Fulminating Farmland",
         "Unknown",
         "Unknown",
         "Unknown",
