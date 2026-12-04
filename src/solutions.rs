@@ -1,8 +1,8 @@
 // use std::mem::{self, MaybeUninit};
 use std::simd::prelude::*;
-// use std::sync::atomic;
+use std::sync::atomic;
 // use utils::par::ParallelIterator;
-// use utils::*;
+use utils::*;
 
 pub mod day_1;
 pub mod day_10;
@@ -36,7 +36,8 @@ mod tests {
 
     test_day!(day_1, &INPS[0], 112105312, 142554384);
     test_day!(day_2, &INPS[1], 3840, 6493);
-
+    test_day!(day_3, &INPS[2], 349, 1862);
+    test_day!(day_4, &INPS[3], 8001, 1597);
 
     // #[test]
     // fn day_12() {

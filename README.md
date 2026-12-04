@@ -37,3 +37,15 @@ Nothing too interesting. I keep track of how far along the cycle the robot is an
 prog.len() * 6 - (7 - bmp.leading_zeros()) where bmp is 8 bits. 
 
 Time: 438.73 ns
+
+### Day 3
+The basic idea for this day it to iterate through pairs of points. Converting the grid into rows of x offsets provides a small speed up so we can avoid repeatedly checking empty grid spaces. This part is nicely vectoriseable with simd. For a given first point, we only check for the second point in the quadrant below and to the right of it to avoid double counting squares. For any pair of points, there are two possible squares. I also only check the square "going down" from a pair of points to avoid double counting again. Since we only need to count the number of squares, multithreading is very simple since we don't have to synchronise anything. Also, we skip squares which we know won't fit with some bounds on the row loop and skip checking some of the rightmost squares on a row as soon as a bounds check fails. Part 1 and part 2 are done at the same time since part 1 is only a special case of part 2.
+
+Time: 111.17 µs
+
+
+### Day 4
+
+(Not optimised yet)
+
+Time: 445.90 µs
