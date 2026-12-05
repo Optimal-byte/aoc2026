@@ -10,7 +10,7 @@ pub fn solve(inp: &str) -> (u32, u32) {
     for (y, row) in grid.chunks_exact(width).enumerate() {
         row_offsets[y + 1] = row_offsets[y];
         let before = pos.len();
-        simd_findall::<64, b'#'>(&mut pos, row);
+        simd_findall::<64, b'#'>(row, &mut pos);
         row_offsets[y + 1] += pos.len() - before;
     }
 
@@ -69,29 +69,4 @@ pub fn solve(inp: &str) -> (u32, u32) {
     });
     
     (squares.into_inner(), squares2.into_inner())
-}
-
-
-fn simd_findall<const SIMD_NW: usize, const VAL: u8>(output: &mut Vec<usize>, row: &[u8]) {
-    let (v_bytes, bytes) = row.as_chunks::<SIMD_NW>();
-
-    let mut pos = 0;
-    for vbyte in v_bytes {
-        let mut b_m = Simd::<u8, SIMD_NW>::from_slice(vbyte)
-            .simd_eq(Simd::splat(VAL))
-            .to_bitmask();
-        while b_m != 0 {
-            let offset = b_m.trailing_zeros() as usize;
-            output.push(pos + offset);
-            b_m &= b_m - 1;
-        }
-        pos += SIMD_NW;
-    }
-
-    for &byte in bytes {
-        if byte == VAL {
-            output.push(pos);
-        }
-        pos += 1;
-    }    
 }

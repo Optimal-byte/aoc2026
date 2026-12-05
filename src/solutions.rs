@@ -38,7 +38,9 @@ mod tests {
     test_day!(day_2, &INPS[1], 3840, 6493);
     test_day!(day_3, &INPS[2], 349, 1862);
     test_day!(day_4, &INPS[3], 8001, 1597);
+    test_day!(day_5, &INPS[4], 21813, 41811222);
 
+    
     // #[test]
     // fn day_12() {
     //     let res = super::day_12::solve(&INPS[11]);

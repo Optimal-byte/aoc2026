@@ -23,6 +23,22 @@ Optimising a solution is a combination of optimising the underlying algorithm an
 ### Hardware
 I'm mainly writing this on my personal laptop. The performance of some days may heavily depend on simd or number of threads. The given times are measured on my machine so comparing them with anything else is like comparing apples to oranges. According to rustc, my cpu arch is Zen 5 (x86-64) which supports avx512 allowing some vectorised operations on up to 512 bit registers. Utilising the full 512 bits in my code does result in measureable speed-ups in some cases although obviously it would have no effect on a cpu which does not support this. The code can still compile for those cpus as rust will simply split the operation into smaller parts.
 
+#### Summary
+Solution | Time
+ --- | --
+[Day 1](/src/solutions/day_1.rs)| 1.3538 µs
+[Day 2](/src/solutions/day_2.rs)| 438.73 ns
+[Day 3](/src/solutions/day_3.rs)| 111.17 µs
+[Day 4](/src/solutions/day_4.rs)| 36.652 µs
+[Day 5](/src/solutions/day_5.rs)| 90.514 µs
+[Day 6](/src/solutions/day_6.rs)| N/A
+[Day 7](/src/solutions/day_7.rs)| N/A
+[Day 8](/src/solutions/day_8.rs)| N/A
+[Day 9](/src/solutions/day_9.rs)| N/A
+[Day 10](/src/solutions/day_10.rs)| N/A
+[Day 11](/src/solutions/day_11.rs)| N/A
+[Day 12](/src/solutions/day_12.rs)| N/A
+
 ## Solution Details
 Often, comments are a rare thing in my code so I will attempt to explain the algorithm and techniques for every solution.
 
@@ -46,6 +62,32 @@ Time: 111.17 µs
 
 ### Day 4
 
-(Not optimised yet)
+For a given barcode we have to iterate up in length checking if we can make instructions that fit. We can just compare all the chunks of the barcode of that size and if they match up, then that length works. We have to handle ? carefully though since it can only take 1 value so simply treating it like a wildcard is not enough. We can iterate up through the code in steps of the size we are trying and when we encounter the first non ? character we store that and then compare subsequent charcters with that until we reach the end. If at anything doesn't match up, we can break out of the loop early. This works nicely for part 1 but it is slow for part 2. However, implementing a vectorised algorithm is non-trivial this time.
 
-Time: 445.90 µs
+There is a trick where you can use the wrapping behaviour of simd operations to treat 0 specially. We subtract vector of ? to convert all ? to 0. You keep two vectors lo and hi. The hi vector is 1 more (in all the elements) than the low vector. hi starts filled with 0s and lo starts filled with 255s since $255+1\equiv 0$ (mod 256). 255 in lo means ? and 0 in hi also means ?. So the starting state (hopefully) makes sense. Then when you want to compare a vector v, first subtract ? from it then, set hi = max(hi, v) and lo = min(lo, v - 1) Then we check if low + (vector of ones) == hi. If v differed in any cells to what lo and hi expect then that element would either be lower or higher than some element in lo and hi. But since we take max with hi and min with lo, only one of the lo and hi vectors will change in that element. This will break the equality for one of the elements so low + (vector of ones) == hi will return false.
+
+Obviously, in the case that the vectors match up, lo and hi won't change so the equality holds. But what about "?". In hi = max(hi, v) the ? in hi and v are 0 so their prescence in v doesn't change what hi is. In lo = min(lo, v-1) the ?  are 255 so they also don't change what lo is. This works because 0 is the only number which becomes bigger when you subract 1 (mod 256).
+
+If all of the comparisons succeed, the chunks all match up since lo and hi will replace their ? with the correct numbers as we loop through the vectors we are comparing.
+
+I don't use this strategy for non-vectorised code since you need to keep track of 2 numbers and ends up being slower.
+
+To apply this I have to split up the bar code into chunks of powers of two and then fall back to the scalar algorithm to deal any remainders less than 8.
+
+This allows me to compare large groups of characters up to 64 bytes at once speeding things up a lot. This also has the added benefit of exiting more quickly since you are more likely to find a difference when you are comparing multiple characters at once.
+
+I also pad out the part two input with some ??? so I can avoid dealing with annoying boundary cases with the vector algorithm at the end.
+
+Also vectorised the line splitter which was trivial since I already made the function.
+
+Time: 36.652 µs
+
+### Day 5
+
+This was a simple bfs day. The parsing is quite simple. I just converted the buttons into an enum I defined which are then put into a Vec (list). You can bfs from 0 keeping a "seen" array of 10k bools (faster than a Hashset) to prevent checking the same number twice. Part 1 stops the bfs after three iterations and part 2 goes on until the end.
+
+I just count up the numbers by iterating through the seen array as for some unfathomable reason this is faster than simply adding to a counter in the loop.
+
+Some improvements where adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number.   
+
+Time: 90.514 µs
