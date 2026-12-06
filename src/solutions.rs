@@ -39,6 +39,8 @@ mod tests {
     test_day!(day_3, &INPS[2], 349, 1862);
     test_day!(day_4, &INPS[3], 8001, 1597);
     test_day!(day_5, &INPS[4], 21813, 41811222);
+    test_day!(day_6, &INPS[5], 1245, "39,40");
+
 
     
     // #[test]

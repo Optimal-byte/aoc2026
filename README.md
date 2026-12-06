@@ -23,24 +23,24 @@ Optimising a solution is a combination of optimising the underlying algorithm an
 ### Hardware
 I'm mainly writing this on my personal laptop. The performance of some days may heavily depend on simd or number of threads. The given times are measured on my machine so comparing them with anything else is like comparing apples to oranges. According to rustc, my cpu arch is Zen 5 (x86-64) which supports avx512 allowing some vectorised operations on up to 512 bit registers. Utilising the full 512 bits in my code does result in measureable speed-ups in some cases although obviously it would have no effect on a cpu which does not support this. The code can still compile for those cpus as rust will simply split the operation into smaller parts.
 
+## Solution Details
+Often, comments are a rare thing in my code so I will attempt to explain the algorithm and techniques for every solution.
+
 #### Summary
 Solution | Time
- --- | --
+ --- | ---
 [Day 1](/src/solutions/day_1.rs)| 1.3538 µs
 [Day 2](/src/solutions/day_2.rs)| 438.73 ns
 [Day 3](/src/solutions/day_3.rs)| 111.17 µs
 [Day 4](/src/solutions/day_4.rs)| 36.652 µs
 [Day 5](/src/solutions/day_5.rs)| 90.514 µs
-[Day 6](/src/solutions/day_6.rs)| N/A
+[Day 6](/src/solutions/day_6.rs)| 11.511 µs
 [Day 7](/src/solutions/day_7.rs)| N/A
 [Day 8](/src/solutions/day_8.rs)| N/A
 [Day 9](/src/solutions/day_9.rs)| N/A
 [Day 10](/src/solutions/day_10.rs)| N/A
 [Day 11](/src/solutions/day_11.rs)| N/A
 [Day 12](/src/solutions/day_12.rs)| N/A
-
-## Solution Details
-Often, comments are a rare thing in my code so I will attempt to explain the algorithm and techniques for every solution.
 
 ### Day 1
 Since all numbers in the input are 3 digits long and seperated by newlines, this makes it very easy to vectorise parsing the input into integers. Then I simply have a frequency counting array of length 1000 which records how many times a given number appears. Then I iterate through it keeping track of the three most common and least common numbers in two small arrays. Then, they are multiplied to get the part 1 and 2 solutions.
@@ -91,3 +91,23 @@ I just count up the numbers by iterating through the seen array as for some unfa
 Some improvements where adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number.   
 
 Time: 90.514 µs
+
+### Day 6
+
+My first approach naively tried to avoid building the grid. This did work (eventually) but it used way too many bfs passes and was very bad in general.
+
+A much simpler and more efficient approach is to pass through the towers once constructing a grid row by row. This is enough for part one since the middle is always the same but for part two we have to figure out how to transform this grid into the "actual grid".
+
+The transformation is something of the form $q = Mp + c$ where M is a 2x2 matrix and the other letters represent vectors. Using our three known points we can make two simultanenous equations elminating c:
+
+$q_2-q_1 = M(p_2-p_1)$
+
+$q_3-q_1 = M(p_3-p_1)$
+
+We can then solve for the entries of M by contructing another matrix from $p_2-p_1$ and $p_3-p_1$ and inverting it and multiplying
+it with the entries from $q_2-q_1$ and $q_3-q_1$. With M we can apply the same trick to cancel out c and work out the "real" position of
+tower 2026.
+
+Today input parsing is not vectorised since the lines are of variable length and so are the numbers.
+
+Time: 11.511 µs
