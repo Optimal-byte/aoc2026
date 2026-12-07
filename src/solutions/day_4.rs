@@ -7,8 +7,8 @@ pub fn solve(inp: &str) -> (usize, usize) {
 
     let mut out = 0;
     let mut bigcode = Vec::with_capacity(inp.len());
-    for bounds in lines.windows(2) {
-        let line = &inp[bounds[0]..bounds[1] - 1];
+    for &[st, ed] in lines.array_windows::<2>() {
+        let line = &inp[st..ed - 1];
         bigcode.extend_from_slice(line);
         out += count(line, None);
     }

@@ -1,6 +1,9 @@
-// use std::mem::{self, MaybeUninit};
 use std::simd::prelude::*;
 use std::sync::atomic;
+use std::{
+    collections::HashMap,
+    ops::{DivAssign, Mul, Sub, SubAssign},
+};
 // use utils::par::ParallelIterator;
 use utils::*;
 
@@ -40,9 +43,8 @@ mod tests {
     test_day!(day_4, &INPS[3], 8001, 1597);
     test_day!(day_5, &INPS[4], 21813, 41811222);
     test_day!(day_6, &INPS[5], 1245, "39,40");
+    test_day!(day_7, &INPS[6], "16372,16681", "17808,14704");
 
-
-    
     // #[test]
     // fn day_12() {
     //     let res = super::day_12::solve(&INPS[11]);

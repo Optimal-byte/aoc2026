@@ -35,7 +35,7 @@ Solution | Time
 [Day 4](/src/solutions/day_4.rs)| 36.652 µs
 [Day 5](/src/solutions/day_5.rs)| 90.514 µs
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
-[Day 7](/src/solutions/day_7.rs)| N/A
+[Day 7](/src/solutions/day_7.rs)| 683.45 µs
 [Day 8](/src/solutions/day_8.rs)| N/A
 [Day 9](/src/solutions/day_9.rs)| N/A
 [Day 10](/src/solutions/day_10.rs)| N/A
@@ -111,3 +111,11 @@ tower 2026.
 Today input parsing is not vectorised since the lines are of variable length and so are the numbers.
 
 Time: 11.511 µs
+
+
+### Day 7
+
+Just another "solve 1000 linear equations" day
+...
+
+Time: 683.45 µs
