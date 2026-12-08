@@ -35,7 +35,6 @@ pub fn solve(inp: &str) -> (usize, String) {
     let mut seen = [false; 2027];
     seen[current] = true;
     grid[0][0] = corner;
-    inv_grid[corner] = [0, 0];
 
     let mut x = 1;
     loop {
@@ -55,7 +54,8 @@ pub fn solve(inp: &str) -> (usize, String) {
     }
 
     let width = x;
-    for y in 0..width - 1 {
+    let center_pos = width / 2;
+    'outer: for y in 0..width - 1 {
         for x in 0..width {
             let tower = grid[y][x];
             for &neigh in &adj_lst[tower][..neighs[tower]] {
@@ -65,6 +65,11 @@ pub fn solve(inp: &str) -> (usize, String) {
                     inv_grid[neigh] = [y as i8 + 1, x as i8];
                     break;
                 }
+            }
+
+            // don't actually need to build whole grid
+            if y > center_pos - 1 && seen[1] && seen[2] && seen[3] {
+                break 'outer;
             }
         }
     }

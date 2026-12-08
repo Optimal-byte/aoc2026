@@ -35,8 +35,8 @@ Solution | Time
 [Day 4](/src/solutions/day_4.rs)| 36.652 µs
 [Day 5](/src/solutions/day_5.rs)| 90.514 µs
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
-[Day 7](/src/solutions/day_7.rs)| 683.45 µs
-[Day 8](/src/solutions/day_8.rs)| 967.15 ns
+[Day 7](/src/solutions/day_7.rs)| 631.04 µs
+[Day 8](/src/solutions/day_8.rs)| 180.85 ns
 [Day 9](/src/solutions/day_9.rs)| N/A
 [Day 10](/src/solutions/day_10.rs)| N/A
 [Day 11](/src/solutions/day_11.rs)| N/A
@@ -116,13 +116,23 @@ Time: 11.511 µs
 ### Day 7
 
 Just another "solve 1000 linear equations" day
-...
 
-Time: 683.45 µs
+I tried to make rows simd vectors but didn't do much.
+
+
+Time: 631.04 µs
 
 ### Day 8
 
-Jumping down triangle numbers
-...
+Jumping down triangle numbers:
 
-Time: 967.15 ns
+You essentially apply the reverse of the steps to the indices until they fall into the range of the original seed.
+
+To do this you can use the reverse triangle number formula (you can just use quadratic formula to get this) to get the step number and from that you can work out where that index was copied from and repeat.
+
+Since the length is always 16, I can put all the indexes into a single float x16 SIMD vector and compute them all simultaneously.
+
+I use floats since I need the square root operation.
+
+
+Time: 180.85 ns

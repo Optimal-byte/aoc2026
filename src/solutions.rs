@@ -1,4 +1,4 @@
-use std::simd::prelude::*;
+use std::simd::{StdFloat, prelude::*};
 use std::sync::atomic;
 use std::{
     collections::HashMap,

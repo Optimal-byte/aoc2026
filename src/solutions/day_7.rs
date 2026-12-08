@@ -34,6 +34,7 @@ impl DivAssign<f32> for Point {
 
 // floats doing float things means we have to pretend some very small numbers are 0
 const ZERO: f32 = 1e-9;
+const Z_V: f32x16 = f32x16::splat(ZERO);
 
 #[inline]
 fn is_nonzero(n: f32) -> bool {
@@ -47,6 +48,7 @@ fn get_id<'a>(loc: &'a [u8], map_id: &mut HashMap<&'a [u8], usize>) -> usize {
 }
 
 const SIZE: usize = 1024;
+const SIM_SZ: usize = SIZE / 16;
 
 pub fn solve(inp: &str) -> (String, String) {
     let inp = inp.as_bytes();
@@ -57,11 +59,11 @@ pub fn solve(inp: &str) -> (String, String) {
     get_id(b"SHOVEL", &mut map_id);
     get_id(b"X", &mut map_id);
 
-    let mut eqs = vec![[0.0; SIZE]; SIZE];
+    let mut eqs = vec![[f32x16::splat(0.0); SIM_SZ]; SIZE];
     let mut idxs = [usize::MAX; SIZE];
     let mut vals = [Point(0.0, 0.0); SIZE];
 
-    let lines = simd_split::<1000, 64, b'\n'>(inp);
+    let lines = simd_split::<SIZE, 64, b'\n'>(inp);
 
     for (i, &[start, end]) in lines.array_windows::<2>().enumerate() {
         let line = &inp[start..end];
@@ -71,60 +73,53 @@ pub fn solve(inp: &str) -> (String, String) {
         let row = &mut row[0];
         let eq_t = &mut eq_t[0];
 
-        let mut stuf = line.split_inclusive(|&ch| ch == b' ');
-
-        let k = stuf.next().unwrap().trim_ascii_end();
+        let (k, rest) = line.split_once(|&b| b == b' ').unwrap();
         let k_id = get_id(k, &mut map_id);
 
-        stuf.next();
-        let a = stuf.next().unwrap();
-
-        *eq_t = match a[0] {
+        *eq_t = match rest[3] {
             b'a' => {
-                let coords = stuf.next().unwrap();
-                let mut offset = 0;
-                let y = parse_unsigned!(coords, offset, i32) as f32;
+                let mut offset = 6;
+                let y = parse_unsigned!(rest, offset, i32) as f32;
                 offset += 1;
-                let x = parse_unsigned!(coords, offset, i32) as f32;
+                let x = parse_unsigned!(rest, offset, i32) as f32;
 
-                row[k_id] = 1.0;
+                row[k_id >> 4][k_id & 0b1111] = 1.0;
 
                 Point(y, x)
             }
             b'b' => {
-                let p1 = stuf.next().unwrap().trim_ascii_end();
-                stuf.next();
-                let p2 = stuf.next().unwrap().trim_ascii_end();
+                let stuff = &rest[11..];
+                let (p1, other) = stuff.split_once(|&b| b == b' ').unwrap();
+                let p2 = &other[4..other.len() - 1];
 
                 let p1_id = get_id(p1, &mut map_id);
                 let p2_id = get_id(p2, &mut map_id);
 
-                row[k_id] = 2.0;
-                row[p1_id] = -1.0;
-                row[p2_id] = -1.0;
+                row[k_id >> 4][k_id & 0b1111] = 2.0;
+                row[p1_id >> 4][p1_id & 0b1111] = -1.0;
+                row[p2_id >> 4][p2_id & 0b1111] = -1.0;
 
                 Point(0.0, 0.0)
             }
             _ => {
-                let mut offset = 0;
-                
-                if a[offset] == b'+' {
-                    offset += 1;
-                }
-                let y_o = f32::from(parse_signed!(a, offset, i16));
-                offset += 1;
-                
-                if a[offset] == b'+' {
-                    offset += 1;
-                }
-                let x_o = f32::from(parse_signed!(a, offset, i16));
-                stuf.next();
+                let mut offset = 3;
 
-                let k2 = stuf.next().unwrap().trim_ascii_end();
+                if rest[offset] == b'+' {
+                    offset += 1;
+                }
+                let y_o = f32::from(parse_signed!(rest, offset, i16));
+                offset += 1;
+
+                if rest[offset] == b'+' {
+                    offset += 1;
+                }
+                let x_o = f32::from(parse_signed!(rest, offset, i16));
+
+                let k2 = &rest[offset + 6..rest.len() - 1];
                 let p1_id = get_id(k2, &mut map_id);
 
-                row[k_id] = 1.0;
-                row[p1_id] = -1.0;
+                row[k_id >> 4][k_id & 0b1111] = 1.0;
+                row[p1_id >> 4][p1_id & 0b1111] = -1.0;
 
                 Point(y_o, x_o)
             }
@@ -150,13 +145,19 @@ pub fn solve(inp: &str) -> (String, String) {
             elim2(row, eq_t, pr, pr_eq, p);
         }
 
-        if let Some(p) = row.iter().position(|&n| is_nonzero(n)) {
-            let c = row[p];
-            for k in row.iter_mut() {
-                *k /= c;
+        for r_i in 0..row.len() {
+            let v = &row[r_i];
+            if let Some(off) = v.abs().simd_gt(Z_V).first_set() {
+                let p = r_i * 16 + off;
+                let c = v[off];
+                let c_v = f32x16::splat(c);
+                for k in row.iter_mut() {
+                    *k /= c_v;
+                }
+                *eq_t /= c;
+                idxs[p] = i;
+                break;
             }
-            *eq_t /= c;
-            idxs[p] = i;
         }
     }
 
@@ -168,7 +169,7 @@ pub fn solve(inp: &str) -> (String, String) {
 }
 
 fn get_solpair(
-    eqs: &mut [[f32; SIZE]],
+    eqs: &mut [[f32x16; SIM_SZ]],
     vals: &mut [Point; SIZE],
     idxs: &[usize; SIZE],
 ) -> (Point, Point) {
@@ -189,7 +190,7 @@ fn get_solpair(
         let pr_eq = vals[i];
         elim2(&mut row1, &mut eq_t1, pr, pr_eq, p);
     }
-    eq_t1 /= row1[0];
+    eq_t1 /= row1[0][0];
 
     for (p, &i) in idxs
         .iter()
@@ -201,17 +202,24 @@ fn get_solpair(
         let pr_eq = vals[i];
         elim2(&mut row2, &mut eq_t2, pr, pr_eq, p);
     }
-    eq_t2 /= row2[1];
+    eq_t2 /= row2[0][1];
 
     (eq_t1, eq_t2)
 }
 
 #[inline]
-fn elim2<'a>(row: &mut [f32], eq_t: &mut Point, pivot_row: &[f32], val: Point, pivot: usize) {
-    let f = row[pivot];
+fn elim2<'a>(
+    row: &mut [f32x16; SIM_SZ],
+    eq_t: &mut Point,
+    pivot_row: &[f32x16; SIM_SZ],
+    val: Point,
+    pivot: usize,
+) {
+    let f = row[pivot >> 4][pivot & 0b1111];
+    let f_v = f32x16::splat(f);
     if is_nonzero(f) {
         for (p_e, a_e) in pivot_row.iter().zip(row) {
-            *a_e -= f * p_e;
+            *a_e -= p_e * f_v;
         }
         *eq_t -= val * f;
     }
