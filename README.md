@@ -36,7 +36,7 @@ Solution | Time
 [Day 5](/src/solutions/day_5.rs)| 90.514 µs
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
 [Day 7](/src/solutions/day_7.rs)| 683.45 µs
-[Day 8](/src/solutions/day_8.rs)| N/A
+[Day 8](/src/solutions/day_8.rs)| 967.15 ns
 [Day 9](/src/solutions/day_9.rs)| N/A
 [Day 10](/src/solutions/day_10.rs)| N/A
 [Day 11](/src/solutions/day_11.rs)| N/A
@@ -119,3 +119,10 @@ Just another "solve 1000 linear equations" day
 ...
 
 Time: 683.45 µs
+
+### Day 8
+
+Jumping down triangle numbers
+...
+
+Time: 967.15 ns
