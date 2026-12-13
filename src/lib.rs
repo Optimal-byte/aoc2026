@@ -10,7 +10,7 @@ pub static INPS: LazyLock<Vec<String>> = LazyLock::new(|| {
         .expect("Failed to load puzzle inputs")
 });
 
-pub const DAYS_AVAILABLE: usize = 8;
+pub const DAYS_AVAILABLE: usize = 12;
 
 pub mod solutions;
 
@@ -26,10 +26,10 @@ pub mod output_sols {
         "Obscured Airfield",
         "Lava Flows",
         "Word Pass",
-        "Unknown",
-        "Unknown",
-        "Unknown",
-        "Unknown",
+        "Peaceful Parlor",
+        "Icy Expanse",
+        "Sprawling Warehouse",
+        "Unfathomable Workshop",
     ];
 
     pub const SOLS: [fn(&str) -> String; 12] = super::format_substitute![day_, , 1..=12, 1; day_];

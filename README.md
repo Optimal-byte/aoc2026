@@ -37,10 +37,12 @@ Solution | Time
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
 [Day 7](/src/solutions/day_7.rs)| 631.04 µs
 [Day 8](/src/solutions/day_8.rs)| 180.85 ns
-[Day 9](/src/solutions/day_9.rs)| N/A
-[Day 10](/src/solutions/day_10.rs)| N/A
-[Day 11](/src/solutions/day_11.rs)| N/A
-[Day 12](/src/solutions/day_12.rs)| N/A
+[Day 9](/src/solutions/day_9.rs)| 1.4253 ms
+[Day 10](/src/solutions/day_10.rs)| 5.1488 ms
+[Day 11](/src/solutions/day_11.rs)| 5.6219 ms
+[Day 12](/src/solutions/day_12.rs)| 1.6777 ms
+
+As you can see, unfortunately, I couldn't get the last few days under the millisecond barrier. This might change at some point.
 
 ### Day 1
 Since all numbers in the input are 3 digits long and seperated by newlines, this makes it very easy to vectorise parsing the input into integers. Then I simply have a frequency counting array of length 1000 which records how many times a given number appears. Then I iterate through it keeping track of the three most common and least common numbers in two small arrays. Then, they are multiplied to get the part 1 and 2 solutions.
@@ -88,7 +90,7 @@ This was a simple bfs day. The parsing is quite simple. I just converted the but
 
 I just count up the numbers by iterating through the seen array as for some unfathomable reason this is faster than simply adding to a counter in the loop.
 
-Some improvements where adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number.   
+Some improvements were: adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number.   
 
 Time: 90.514 µs
 
@@ -117,7 +119,7 @@ Time: 11.511 µs
 
 Just another "solve 1000 linear equations" day
 
-I tried to make rows simd vectors but didn't do much.
+I made the rows simd vectors but it didn't do much, likely because the compiler already vectorised the row operations. 
 
 
 Time: 631.04 µs
@@ -136,3 +138,121 @@ I use floats since I need the square root operation.
 
 
 Time: 180.85 ns
+
+### Day 9
+
+Instead of considering each possible trace shape, each tile can
+be thought of as having three possiblilites for each orthogonal
+direction: (connected, not connected or unknown)
+
+Thus, I can represent the state of each trace tile as an 8 bit map.
+For each nibble, the bit index corresponds to the direction.
+The lower nibble tells you if that direction has a known state
+(0 if unknown, 1 if known) and the upper nibble tells you that direction
+is connected (1 if connected, 0 if not).
+If a state is known, the equivalent state on the adjacent trace must be the
+same.
+
+From the original trace shapes, each trace must have exactly 2 connected edges
+and two unconnected edges. I can apply this rule to deduce more information:
+
+If the number of known directions of a trace is 3, the last one can be
+determined by deduction since if there are already two connections, the unknown
+one must be not connected or if there is only 1, that unknown one is connected.
+
+If the number of known directions is two, then if the knowns are the same, then the unknowns must be the opposite. Otherwise, you cannot deduce anything.
+
+You can repeatedly apply these rules to the grid, appending neighbours to a bfs queue until the bfs terminates.
+
+This solves part 1.
+
+For part 2, you can add another rule to the resolver that prohibits edges that would make a loop that does not contain all traces. This is enough to fully determine the rest of the edges by continuing the bfs.
+
+I thought recursive guessing and backtracking was necessary, but I was wrong
+and the simpler approach from above works just fine for all the inputs I've
+tested.
+
+I excessively use bit twiddling tricks due to my choice to use the bitmaps to represent each trace. This *might* have been a bad idea as this makes some operations slower so I might swap them out for something faster but less space efficient.
+
+Other things have not been fully optimised so this could get better.
+
+Time: 1.4253 ms
+
+### Day 10
+
+
+The first thing to notice is that every robot is in its own closed off
+section of the grid and has its own shelter.
+
+In every subgrid, the robot is always in the top left and the shelter in the bottom right.
+
+Part 1 is a quite has simple bfs solution.
+
+Part 2 is much more complex. Intially, an unoptimised bfs managed to
+work (taking 150s of runtime and 20GB of memory).
+
+Obviously this is suboptimal so I switched to A* using the max of each robot's
+distance from the goal as a heuristic (by making part 1 go backwards to create the map).
+
+This is still slow so I replaced the binary heap with a bucket queue since the
+distance values are small and each step only has weight 1.
+
+Then for the cases with more than two robots, I improved the heuristic by doing
+a bfs with every pair of robots resulting in a distance map for every pair of
+robots. The improved heuristic is simply the max of the values of a position
+for every pair of robots.
+
+In the case of two robots there are few enough states that I can convert the
+state into an index and use a Vec instead of a Hashmap to store distances.
+
+I multithread so I can do the five grids in parallel.
+
+Time: 5.1488 ms
+
+### Day 11
+
+Part one was another trivial implementation problem.
+
+Part two can be solved by doing a bfs (applying the intructions in reverse) to "ranges" instead of dealing with single numbers. After each (reverse) instruction, I merge any adjacent ranges. This works but my range list grows to
+132,648 ranges. Perhaps, there is a better way?
+
+Time: 5.6219 ms
+
+
+### Day 12
+
+This day was definitely the most challenging.
+
+The key observation is that the last day of every year usually has a trick that
+"trivialises" it. For this one you can notice that for every room
+there are only four entrances/exits. This is true for both the mundane and
+recursive versions. This means we can effectively compress every room
+into a set of edge weights by finding the pairwise distances between all four
+entrances. This was done using a 4-way dijkstra. I can repeat this recursively
+(caching the weights for each room at every recursive level). This means I
+don't have to contruct the whole room as I can use the previously cached
+weights instead of expanding the grid recursively.
+
+With the final weights, one last dijkstra finds the distance between the left
+and right entrance.
+
+This algorithm reminds me of the [contraction hierarchy](https://en.wikipedia.org/wiki/Contraction_hierarchies) algorithms
+although this is much simpler.
+
+This was a very nice problem but intially my solution ran very slowly (70ms).
+
+I reduced the time by first changing from a top down to a bottom up
+approach where I loop through all the rooms using the weights found in the
+previous iteration to find the next weights for each room using the same custom
+4 way dijkstra.
+
+Then another improvement was the realisation that there is only 1 path between
+entrances in any room at every recursive level, so I can replace the
+Dijkstra with a simple dfs which is much faster. The Hashmap that stored
+calculated weights of each room was replaced by an array since the ids of every
+room are single characters so there are few possibilities.
+
+I might see if multithreading finding the weights of the rooms leads to any
+speedup.
+
+Time: 1.6777 ms

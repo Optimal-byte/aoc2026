@@ -1,10 +1,7 @@
+use std::collections::HashMap;
+use std::ops::{DivAssign, Mul, Sub, SubAssign};
 use std::simd::{StdFloat, prelude::*};
 use std::sync::atomic;
-use std::{
-    collections::HashMap,
-    ops::{DivAssign, Mul, Sub, SubAssign},
-};
-// use utils::par::ParallelIterator;
 use utils::*;
 
 pub mod day_1;
@@ -45,11 +42,13 @@ mod tests {
     test_day!(day_6, &INPS[5], 1245, "39,40");
     test_day!(day_7, &INPS[6], "16372,16681", "17808,14704");
     test_day!(day_8, &INPS[7], "kqrbhfpvqrpfkqrb", "bhffprqvpbhqkfqv");
+    test_day!(day_9, &INPS[8], 8049128194, 8696750819);
+    test_day!(day_10, &INPS[9], 35693199360, 881654400);
+    test_day!(day_11, &INPS[10], 11308179, 195379483428990);
 
-
-    // #[test]
-    // fn day_12() {
-    //     let res = super::day_12::solve(&INPS[11]);
-    //     assert_eq!(res, 0, "Final result doesn't match");
-    // }
+    #[test]
+    fn day_12() {
+        let res = super::day_12::solve(&INPS[11]);
+        assert_eq!(res, 809333875420282, "Final result doesn't match");
+    }
 }

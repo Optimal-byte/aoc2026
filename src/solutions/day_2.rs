@@ -22,7 +22,7 @@ const BIT_POS: [u8; 256] = {
 };
 
 pub fn solve(inp: &str) -> (i32, u32) {
-    let prog = inp.as_bytes().trim_ascii_end();
+    let prog = &inp.as_bytes()[..inp.len() - 1];
 
     let mut out = 0;
     let mut bmp = 0;
@@ -31,6 +31,7 @@ pub fn solve(inp: &str) -> (i32, u32) {
     for &instruct in prog {
         bmp |= BIT_POS[usize::from(instruct)];
         let n = POS[usize::from(instruct)];
+
         out += if n - pos < 1 { n - pos + 6 } else { n - pos };
         pos = n;
     }
