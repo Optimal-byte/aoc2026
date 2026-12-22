@@ -15,23 +15,19 @@ const SEQF2: f64x16 = {
     Simd::from_array(arr)
 };
 
-pub fn solve(inp: &str) -> (String, String) {
+pub fn solve(inp: &str) -> (ArrayString<16>, ArrayString<16>) {
     let inp = inp.as_bytes();
     let seed = &inp[6..14];
-    let mut out_s = String::with_capacity(16);
-    let mut out2_s = String::with_capacity(16);
 
     let start = (u8x4::from_slice(&inp[31..35]).cast() * u32x4::from_array([1000, 100, 10, 1]))
         .reduce_sum()
         - ASCII_OFFSET;
 
     let idxs = SEQF + f32x16::splat(start as _);
-    let bytes = get_ch_small_x16(seed, idxs);
-    out_s.push_str(str::from_utf8(bytes.as_array()).unwrap_or_default());
+    let out_s = ArrayString(get_ch_small_x16(seed, idxs).to_array());
 
     let idxs = SEQF2 + f64x16::splat(start as f64 + BIG);
-    let bytes = get_ch_big_x16(seed, idxs);
-    out2_s.push_str(str::from_utf8(bytes.as_array()).unwrap_or_default());
+    let out2_s = ArrayString(get_ch_big_x16(seed, idxs).to_array());
 
     (out_s, out2_s)
 }
@@ -76,7 +72,7 @@ fn get_ch_small_x16(s: &[u8], mut i: f32x16) -> u8x16 {
 
         // to ensure NaNs don't ruin my day
         let offset = active.select(i - sz, one);
-        let step_n = (((offset * eight - seven).sqrt().floor() + one) * half).floor();
+        let step_n = (((offset * eight - seven).sqrt() + one) * half).floor();
         let i_block = offset - (step_n * (step_n - one) * half);
         let next = (step_n * two) - i_block;
         i = active.select(next, i);
@@ -100,7 +96,7 @@ fn get_ch_big_x16(s: &[u8], mut i: f64x16) -> u8x16 {
 
         // to ensure NaNs don't ruin my day
         let offset = active.select(i - sz, one);
-        let step_n = (((offset * eight - seven).sqrt().floor() + one) * half).floor();
+        let step_n = (((offset * eight - seven).sqrt() + one) * half).floor();
         let i_block = offset - (step_n * (step_n - one) * half);
         let next = (step_n * two) - i_block;
         i = active.select(next, i);

@@ -1,5 +1,6 @@
+use std::array;
+use std::cmp::Ordering::*;
 use std::collections::HashMap;
-use std::ops::{DivAssign, Mul, Sub, SubAssign};
 use std::simd::{StdFloat, prelude::*};
 use std::sync::atomic;
 use utils::*;

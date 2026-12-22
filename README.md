@@ -30,13 +30,13 @@ Often, comments are a rare thing in my code so I will attempt to explain the alg
 Solution | Time
  --- | ---
 [Day 1](/src/solutions/day_1.rs)| 1.3538 µs
-[Day 2](/src/solutions/day_2.rs)| 438.73 ns
+[Day 2](/src/solutions/day_2.rs)| 305.23 ns
 [Day 3](/src/solutions/day_3.rs)| 111.17 µs
 [Day 4](/src/solutions/day_4.rs)| 36.652 µs
-[Day 5](/src/solutions/day_5.rs)| 90.514 µs
+[Day 5](/src/solutions/day_5.rs)| 70.910 µs
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
-[Day 7](/src/solutions/day_7.rs)| 631.04 µs
-[Day 8](/src/solutions/day_8.rs)| 180.85 ns
+[Day 7](/src/solutions/day_7.rs)| 40.717 µs
+[Day 8](/src/solutions/day_8.rs)| 177.38 ns
 [Day 9](/src/solutions/day_9.rs)| 1.4253 ms
 [Day 10](/src/solutions/day_10.rs)| 5.1488 ms
 [Day 11](/src/solutions/day_11.rs)| 5.6219 ms
@@ -50,11 +50,16 @@ Since all numbers in the input are 3 digits long and seperated by newlines, this
 Time: 1.3538 µs
 
 ### Day 2
-Nothing too interesting. I keep track of how far along the cycle the robot is and add six if the difference to the next one is less than 1. For part 2, the solution is almost instantaneous. The optimal ordering is always of the form: all r, all v, all b, all g, all y, all o. Within a group of a letter, all the distances are 6. Stepping down to the next group is 5. If a colour is skipped (not at the end), the jump to the one after decreases by 1. So the distance is 6 * len - ("number of step downs" + "number of skipped colours"). If a colour is skipped (not at the end), then step downs decrease by 1 and skips increases by 1. This cancels out so a skipped colour in the middle has no effect on the total of stepdowns + skips. Taking skips=0, you can observe that stepdowns + skips = the index of the last appearing colour. For example, if o is present then the value is 5. Adding a bitmap to the part 1 loop and then calling leading 0s on it to find the last colour position means we can calculate part 2 in one line:
 
-prog.len() * 6 - (7 - bmp.leading_zeros()) where bmp is 8 bits. 
+I keep track of how far along the cycle the robot is and add six if the difference to the next one is less than 1. For part 2, the solution is almost instantaneous. The optimal ordering is always of the form: all r, all v, all b, all g, all y, all o. Within a group of a letter, all the distances are 6. Stepping down to the next group is 5. If a colour is skipped (not at the end), the jump to the one after decreases by 1. So the distance is 6 * len - ("number of step downs" + "number of skipped colours"). If a colour is skipped (not at the end), then step downs decrease by 1 and skips increases by 1. This cancels out so a skipped colour in the middle has no effect on the total of stepdowns + skips. Taking skips=0, you can observe that stepdowns + skips = the index of the last appearing colour. For example, if o is present then the value is 5. Adding a bitmap to the part 1 loop and then calling leading 0s on it to find the last colour position means we can calculate part 2 in one line:
 
-Time: 438.73 ns
+prog.len() * 6 - (7 - bmp.leading_zeros()) where bmp is 8 bits.
+
+I overlooked part 1 since I was so focused on part 2 but it turns out that you can "factor" out the +6 s and the rest of the loop telescopes to a single subtraction.
+
+This also allows you to arrive at the part 2 formula in a much simpler way which is pretty cool.
+
+Time: 305.23 ns
 
 ### Day 3
 The basic idea for this day it to iterate through pairs of points. Converting the grid into rows of x offsets provides a small speed up so we can avoid repeatedly checking empty grid spaces. This part is nicely vectoriseable with simd. For a given first point, we only check for the second point in the quadrant below and to the right of it to avoid double counting squares. For any pair of points, there are two possible squares. I also only check the square "going down" from a pair of points to avoid double counting again. Since we only need to count the number of squares, multithreading is very simple since we don't have to synchronise anything. Also, we skip squares which we know won't fit with some bounds on the row loop and skip checking some of the rightmost squares on a row as soon as a bounds check fails. Part 1 and part 2 are done at the same time since part 1 is only a special case of part 2.
@@ -88,11 +93,11 @@ Time: 36.652 µs
 
 This was a simple bfs day. The parsing is quite simple. I just converted the buttons into an enum I defined which are then put into a Vec (list). You can bfs from 0 keeping a "seen" array of 10k bools (faster than a Hashset) to prevent checking the same number twice. Part 1 stops the bfs after three iterations and part 2 goes on until the end.
 
-I just count up the numbers by iterating through the seen array as for some unfathomable reason this is faster than simply adding to a counter in the loop.
+I just add up the numbers in the bfs array to get the solutions.
 
-Some improvements were: adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number.   
+Some improvements were: adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number, using a bfs array instead of a Vec.  
 
-Time: 90.514 µs
+Time: 70.910 µs
 
 ### Day 6
 
@@ -117,12 +122,14 @@ Time: 11.511 µs
 
 ### Day 7
 
-Just another "solve 1000 linear equations" day
+Just another "solve 1000 linear equations" day...
 
-I made the rows simd vectors but it didn't do much, likely because the compiler already vectorised the row operations. 
+While part 1 can be found using a simple recursive resolver, part 2 forces you to solve the list of linear equations that the puzzle input represents.
+
+This can be solved with the Gaussian elimination algorithm (i.e. repeatedly multiplying and subtracting equations to eliminate variables, similar to how you would do it manually). Instead of creating a full 1000x1000 matrix, since all the equations have three or less variables, I store equations in a sorted list form. The location names are converted to ids with a hashmap (carefully reserving 0 and 1 for SHOVEL and X). By reverse sorting the terms in the equations, I can ensure that variables SHOVEL and X are solved first so I can avoid doing any backsubstitution steps. Part 1 and 2 can be solved at the same time so I might as well.
 
 
-Time: 631.04 µs
+Time: 40.717 µs
 
 ### Day 8
 
@@ -132,12 +139,11 @@ You essentially apply the reverse of the steps to the indices until they fall in
 
 To do this you can use the reverse triangle number formula (you can just use quadratic formula to get this) to get the step number and from that you can work out where that index was copied from and repeat.
 
-Since the length is always 16, I can put all the indexes into a single float x16 SIMD vector and compute them all simultaneously.
+Since the length is always 16, I can put all the indices into a single float x16 SIMD vector and compute them all simultaneously.
 
 I use floats since I need the square root operation.
 
-
-Time: 180.85 ns
+Time: 177.38 ns
 
 ### Day 9
 

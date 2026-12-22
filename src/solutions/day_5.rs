@@ -19,7 +19,7 @@ use super::*;
 //         res as u16
 //     }
 // }
-// 
+//
 const REPLACE_LUT: &[[[[u8; 2]; 10_000]; 10]; 10] = {
     let lut = include_bytes!("REPLACE_LUT_D5");
     lut.as_chunks::<2>()
@@ -32,16 +32,16 @@ const REPLACE_LUT: &[[[[u8; 2]; 10_000]; 10]; 10] = {
         .unwrap()
 };
 
-const OCTAL_LUT: [u32; 10_000] = {
+const OCTAL_LUT: [u16; 10_000] = {
     let mut arr = [0; 10_000];
     const_iter! {arr, i;
         arr[i] = octal(i);
     }
-    
+
     arr
 };
 
-const fn octal(n: usize) -> u32 {
+const fn octal(n: usize) -> u16 {
     let d1 = n & 0b111;
     let d2 = n >> 3 & 0b111;
     let d3 = n >> 6 & 0b111;
@@ -49,78 +49,94 @@ const fn octal(n: usize) -> u32 {
     let d5 = n >> 12;
 
     let res = d1 + d2 * 10 + d3 * 100 + d4 * 1000 + d5 * 10_000;
-    if res > 10_000 {
-        10_000
-    } else {
-        res as u32
-    }
+    if res > 10_000 { 10_000 } else { res as u16 }
 }
 
+const S_W: usize = 32;
 
-pub fn solve(inp: &str) -> (usize, usize) {
-    let mut buttons = Vec::with_capacity(16);
-    for button in inp.split('[').skip(1).map(str::as_bytes) {
-        buttons.push(FunButton::new(&button[..button.len() - 2]));
-    }
+pub fn solve(inp: &str) -> (u32, u32) {
+    let mut buttons = [FunButton::Del; 9];
+    inp.split('[')
+        .skip(1)
+        .map(str::as_bytes)
+        .zip(buttons.iter_mut())
+        .for_each(|(button, e)| *e = FunButton::new(&button[..button.len() - 2]));
 
-    let mut level = Vec::with_capacity(256);
-    let mut temp = Vec::with_capacity(256);
-    let mut seen = [false; 10_000];
-    level.push(0);
+    let mut bfs_a = [0; 10_001usize.next_multiple_of(S_W)];
+    let mut r = 0..1;
+
+    let mut seen = [false; 10_001];
     seen[0] = true;
+    seen[10_000] = true;
 
-    let mut out = 0;
-
+    let mut p1_o = 0;
     let mut counter = 0;
-    while !level.is_empty() {
-        for n in level.drain(..) {
-            for button in buttons.iter() {
-                let n_n = button.execute(n);
-                if n_n < 10_000 && !seen[n_n as usize] {
-                    temp.push(n_n);
-                    seen[n_n as usize] = true;
-                }
+    while !r.is_empty() {
+        let (bef, empty) = bfs_a.split_at_mut(r.end);
+        let lvl = &bef[r.start..];
+
+        let mut n_l = 0;
+        for button in buttons.iter() {
+            for &n in lvl {
+                let n2 = button.execute(n);
+                empty[n_l] = n2;
+                n_l += usize::from(!seen[usize::from(n2)]);
+                seen[usize::from(n2)] = true;
             }
         }
 
-        [level, temp] = [temp, level];
+        r.start = r.end;
+        r.end += n_l;
         counter += 1;
         if counter == 3 {
-            out = seen
-                .iter()
-                .enumerate()
-                .filter_map(|(i, b)| b.then_some(i))
-                .sum();
+            p1_o = r.end;
         }
     }
 
-    let out2 = seen
+    // get rid of potential junk
+    bfs_a[r.end] = 0;
+
+    let (cs, rem) = bfs_a[..p1_o].as_chunks::<S_W>();
+
+    // just adding up all reachable numbers
+    let out = cs
         .iter()
-        .enumerate()
-        .filter_map(|(i, b)| b.then_some(i))
-        .sum();
+        .fold(Simd::splat(0u32), |acc, n_v| {
+            acc + Simd::from_array(*n_v).cast()
+        })
+        .reduce_sum() + rem.iter().map(|&n| u32::from(n)).sum::<u32>();
+
+    let out2 = bfs_a
+        .as_chunks::<S_W>()
+        .0
+        .iter()
+        .fold(Simd::splat(0u32), |acc, n_v| {
+            acc + Simd::from_array(*n_v).cast()
+        })
+        .reduce_sum();
 
     (out, out2)
 }
 
+#[derive(Clone, Copy)]
 enum FunButton {
     Number(u8),
     Mul(u8),
-    Div(u64),
+    Div(u32),
     Replace(&'static [[u8; 2]; 10_000]),
     Octal,
     Del,
 }
 
 #[inline]
-fn magic(div: u32) -> u64 {
+fn magic(div: u16) -> u32 {
     assert!(div != 0, "Cannot divide by 0");
 
-    u64::MAX.div_ceil(u64::from(div))
+    u32::MAX.div_ceil(u32::from(div))
 }
 
 #[inline]
-fn div_magic(c: u32, m: u64) -> u32 {
+fn div_magic(c: u16, m: u32) -> u16 {
     //      a       b
     // x            c
     // ---------------
@@ -128,10 +144,10 @@ fn div_magic(c: u32, m: u64) -> u32 {
     //
     // then >> 2
 
-    let lower = (m & u64::from(u32::MAX)) * u64::from(c) >> 32; // b * c >> 1
-    let upper = (m >> 32) * u64::from(c); // a * c
+    let lower = (m & u32::from(u16::MAX)) * u32::from(c) >> 16; // b * c >> 1
+    let upper = (m >> 16) * u32::from(c); // a * c
     // upper + lower = [ab]*[c] >> 1
-    (upper + lower >> 32) as u32
+    (upper + lower >> 16) as u16
 }
 
 impl FunButton {
@@ -141,7 +157,7 @@ impl FunButton {
             b'o' => Self::Octal,
             b'b' => Self::Del,
             b'*' => Self::Mul(button[1] - b'0'),
-            b'/' => Self::Div(magic(u32::from(button[1] - b'0'))),
+            b'/' => Self::Div(magic(u16::from(button[1] - b'0'))),
             _ if button.len() == 1 => Self::Number(button[0] - b'0'),
             _ => Self::Replace(
                 &REPLACE_LUT[usize::from(button[0] - b'0')][usize::from(button[3] - b'0')],
@@ -150,13 +166,13 @@ impl FunButton {
     }
 
     #[inline]
-    fn execute(&self, n: u32) -> u32 {
+    fn execute(&self, n: u16) -> u16 {
         match self {
-            FunButton::Number(b) => n * 10 + u32::from(*b),
-            FunButton::Mul(b) => n * u32::from(*b),
+            FunButton::Number(b) => (u32::from(n) * 10 + u32::from(*b)).min(10_000) as u16,
+            FunButton::Mul(b) => (u32::from(n) * u32::from(*b)).min(10_000) as u16,
             FunButton::Div(m) => div_magic(n, *m),
-            FunButton::Replace(map) => u32::from(u16::from_le_bytes(map[n as usize])),
-            FunButton::Octal => OCTAL_LUT[n as usize],
+            FunButton::Replace(map) => u16::from_le_bytes(map[usize::from(n)]),
+            FunButton::Octal => OCTAL_LUT[usize::from(n)],
             FunButton::Del => n / 10,
         }
     }
