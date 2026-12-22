@@ -17,7 +17,7 @@ const SEQF2: f64x16 = {
 
 pub fn solve(inp: &str) -> (ArrayString<16>, ArrayString<16>) {
     let inp = inp.as_bytes();
-    let seed = &inp[6..14];
+    let seed = inp[6..14].as_array().unwrap();
 
     let start = (u8x4::from_slice(&inp[31..35]).cast() * u32x4::from_array([1000, 100, 10, 1]))
         .reduce_sum()
@@ -55,50 +55,40 @@ pub fn solve(inp: &str) -> (ArrayString<16>, ArrayString<16>) {
 //     i - 1
 // }
 
-#[inline]
-fn get_ch_small_x16(s: &[u8], mut i: f32x16) -> u8x16 {
-    let sz = Simd::splat(s.len() as _);
-    let half = Simd::splat(0.5);
-    let one = Simd::splat(1.0);
-    let two = Simd::splat(2.0);
-    let seven = Simd::splat(7.0);
-    let eight = Simd::splat(8.0);
-
-    loop {
-        let active = i.simd_gt(sz);
-        if !active.any() {
-            return u8x16::gather_or_default(s, (i - one).cast());
+macro_rules! simd_reduce {
+    ( $indices:ident, $limit:expr, $size:expr, $ftype:ty ) => {
+        let sz = Simd::splat($size as $ftype);
+        let lim = Simd::splat($limit as $ftype);
+        let half = Simd::splat(0.5);
+        let one = Simd::splat(1.0);
+        let three = Simd::splat(3.0);
+    
+        loop {
+            let active = $indices.simd_gt(lim);
+            if !active.any() {
+                break;
+            }
+    
+            // to ensure NaNs don't ruin my day
+            let offset = active.select($indices - sz, one);
+            let step_n = ((offset + offset).sqrt() + half).floor();
+            let next = step_n * (step_n + three) * half - offset;
+            $indices = active.select(next, $indices);
         }
+    };
+}
 
-        // to ensure NaNs don't ruin my day
-        let offset = active.select(i - sz, one);
-        let step_n = (((offset * eight - seven).sqrt() + one) * half).floor();
-        let i_block = offset - (step_n * (step_n - one) * half);
-        let next = (step_n * two) - i_block;
-        i = active.select(next, i);
-    }
+// rounding errors above this (I tested every number: 2,098,176 is first error)
+const F32_LIM: u32 = 1 << 21;
+
+#[inline]
+fn get_ch_small_x16(s: &[u8; 8], mut i: f32x16) -> u8x16 {
+    simd_reduce!(i, s.len(), s.len(), f32);
+    u8x16::gather_or_default(s, (i - Simd::splat(1.0)).cast())
 }
 
 #[inline]
-fn get_ch_big_x16(s: &[u8], mut i: f64x16) -> u8x16 {
-    let sz = Simd::splat(s.len() as _);
-    let half = Simd::splat(0.5);
-    let one = Simd::splat(1.0);
-    let two = Simd::splat(2.0);
-    let seven = Simd::splat(7.0);
-    let eight = Simd::splat(8.0);
-
-    loop {
-        let active = i.simd_gt(sz);
-        if !active.any() {
-            return u8x16::gather_or_default(s, (i - one).cast());
-        }
-
-        // to ensure NaNs don't ruin my day
-        let offset = active.select(i - sz, one);
-        let step_n = (((offset * eight - seven).sqrt() + one) * half).floor();
-        let i_block = offset - (step_n * (step_n - one) * half);
-        let next = (step_n * two) - i_block;
-        i = active.select(next, i);
-    }
+fn get_ch_big_x16(s: &[u8; 8], mut i: f64x16) -> u8x16 {
+    simd_reduce!(i, F32_LIM, s.len(), f64);
+    get_ch_small_x16(s, i.cast())
 }

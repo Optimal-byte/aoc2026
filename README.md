@@ -36,7 +36,7 @@ Solution | Time
 [Day 5](/src/solutions/day_5.rs)| 70.910 µs
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
 [Day 7](/src/solutions/day_7.rs)| 40.717 µs
-[Day 8](/src/solutions/day_8.rs)| 177.38 ns
+[Day 8](/src/solutions/day_8.rs)| 129.18 ns
 [Day 9](/src/solutions/day_9.rs)| 1.4253 ms
 [Day 10](/src/solutions/day_10.rs)| 5.1488 ms
 [Day 11](/src/solutions/day_11.rs)| 5.6219 ms
@@ -143,7 +143,10 @@ Since the length is always 16, I can put all the indices into a single float x16
 
 I use floats since I need the square root operation.
 
-Time: 177.38 ns
+Cleaning up the formulae and downsizing to f32 below $2^{21}$ leads to
+some more gains.
+
+Time: 129.18 ns
 
 ### Day 9
 
