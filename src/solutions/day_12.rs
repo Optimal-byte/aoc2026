@@ -20,65 +20,103 @@ const STARTS_G: [[usize; 2]; 4] = {
     arr
 };
 
+const EXP_COUNT: usize = 9;
+const CHUNK_SZ: usize = GRID_A * 2 + 14;
+
 pub fn solve(inp: &str) -> u64 {
-    let mut sections = inp.split("Room").map(str::as_bytes);
-    sections.next();
+    let rooms = inp.as_bytes().chunks(CHUNK_SZ);
+
     let mut stack1 = Vec::new();
-    let mut stack2 = Vec::new();
-    
+
     let mut wmaps = [[[u64::MAX; 4]; 4]; 128];
-    let mut wmaps2 = [[[u64::MAX; 4]; 4]; 128];
     let mut rec_maps: [&[u8]; 128] = [&[]; 128];
-    
-    for section in sections {
-        let id = usize::from(section[2]);
+    let mut ids = [0; 64];
+    let mut id_l = 0;
+
+    for room in rooms {
+        let id = usize::from(room[6]);
         let mut dists = [u64::MAX; GRID_A];
 
-        let r_m = &section[7..7 + GRID_A];
-        let mundane = &section[8 + GRID_A..8 + 2 * GRID_A];
+        let r_m = &room[11..11 + GRID_A];
+        let mundane = &room[12 + GRID_A..12 + 2 * GRID_A];
 
         let costs = pair_dfs(mundane, &mut stack1, &mut dists, STARTS);
 
         wmaps[id] = costs;
         rec_maps[id] = r_m;
+        ids[id_l] = id;
+        id_l += 1;
     }
 
-    let mut graph = [[[0; 4]; 4]; GRID_A];
-    for _ in 0..8 {
-        for (id, &rec_grid) in rec_maps.iter().enumerate() {
-            if rec_grid.is_empty() {
-                continue;
-            }
-            for (e, &f) in graph.iter_mut().zip(rec_grid) {
-                *e = wmaps[usize::from(f)];
-            }
+    let ids = &ids[..id_l];
 
-            let mut dists = [[u64::MAX; 4]; GRID_A];
-            let weights = pair_dfs_w(&graph, &mut stack2, &mut dists, STARTS_G);
+    let mut routes: [_; 128] = array::from_fn(|_| array::from_fn(|_| Vec::new()));
+    let mut memo_mp = [[[u64::MAX; 6]; 128]; EXP_COUNT];
 
-            wmaps2[id] = weights;
+    par::spawn_parallel_iterator(ids, |stream| {
+        let mut stack = Vec::new();
+        let mut dists = [[u64::MAX; 4]; GRID_A];
+        let mut preds = [[usize::MAX; 2]; GRID_A];
+        let mut outputs = Vec::new();
+
+        for &id in stream {
+            let mut routes = array::from_fn(|_| Vec::new());
+            let costs = route_gen(
+                rec_maps[id],
+                &wmaps,
+                &mut stack,
+                &mut dists,
+                &mut preds,
+                &mut routes,
+                STARTS_G,
+            );
+
+            outputs.push((id, routes, costs));
         }
-        [wmaps, wmaps2] = [wmaps2, wmaps];
-    }
 
-    let t_id = usize::from(b'T');
-    for (e, &f) in graph.iter_mut().zip(rec_maps[t_id]) {
-        *e = wmaps[usize::from(f)];
-    }
-    let mut dists = [[u64::MAX; 4]; GRID_A];
-    dfs_w(&graph, &mut stack2, &mut dists, [STARTS[3], 3]);
+        outputs
+    })
+    .into_iter()
+    .flatten()
+    .for_each(|(id, route, costs)| {
+        routes[id] = route;
+        memo_mp[0][id] = costs;
+    });
 
-    let out = dists[STARTS[1]][1];
+    const P_ID: usize = to_id(1, 3);
+    const T_ID: usize = b'T' as usize;
 
-    out
+    rec_solv(T_ID, P_ID, 8, &mut memo_mp, &routes)
 }
 
-fn dfs(
-    mundane: &[u8],
-    stack: &mut Vec<usize>,
-    dists: &mut [u64; GRID_A],
-    source: usize,
-) {
+// convert pair to index
+#[inline]
+const fn to_id(d1: usize, d2: usize) -> usize {
+    d1 * (7 - d1) / 2 + d2 - d1 - 1
+}
+
+fn rec_solv(
+    id: usize,
+    p_i: usize,
+    depth: usize,
+    memo: &mut [[[u64; 6]; 128]; EXP_COUNT],
+    routes: &[[Vec<[u8; 2]>; 6]; 128],
+) -> u64 {
+    if memo[depth][id][p_i] != u64::MAX {
+        return memo[depth][id][p_i];
+    }
+    let route = routes[id][p_i].as_slice();
+    let mut total = route.len() as u64 - 1;
+    for sub_map in route {
+        let [sub_id, sub_pi] = sub_map.map(usize::from);
+        total += rec_solv(sub_id, sub_pi, depth - 1, memo, routes);
+    }
+
+    memo[depth][id][p_i] = total;
+    total
+}
+
+fn dfs(mundane: &[u8], stack: &mut Vec<usize>, dists: &mut [u64; GRID_A], source: usize) {
     stack.push(source);
     dists[source] = 0;
     while let Some(pos) = stack.pop() {
@@ -87,38 +125,6 @@ fn dfs(
             if n_pos < GRID_A && mundane[n_pos] == b'.' && dists[n_pos] == u64::MAX {
                 dists[n_pos] = dists[pos] + 1;
                 stack.push(n_pos);
-            }
-        }
-    }
-}
-
-fn dfs_w(
-    graph: &[[[u64; 4]; 4]; GRID_A],
-    stack: &mut Vec<(u64, [usize; 2])>,
-    dists: &mut [[u64; 4]; GRID_A],
-    source: [usize; 2],
-) {
-    stack.push((0, source));
-    while let Some((cost, pos)) = stack.pop() {
-        let neighs = graph[pos[0]][pos[1]];
-        for (di, neigh_c) in neighs.into_iter().enumerate() {
-            if neigh_c == u64::MAX {
-                continue;
-            }
-
-            let next = if di == pos[1] {
-                let rdi = (di + 2) & 3;
-                [pos[0].wrapping_add_signed(DIRS[di]), rdi]
-            } else {
-                [pos[0], di]
-            };
-
-            if next[0] < GRID_A {
-                let nd = cost + neigh_c;
-                if nd < dists[next[0]][next[1]] {
-                    dists[next[0]][next[1]] = nd;
-                    stack.push((nd, next));
-                }
             }
         }
     }
@@ -134,7 +140,7 @@ fn pair_dfs(
     for (i, &source) in sources[..3].iter().enumerate() {
         costs[i][i] = 1;
         dfs(mundane, stack, dists, source);
-        for j in i+1..4 {
+        for j in i + 1..4 {
             let pj = sources[j];
             let d = dists[pj];
             costs[i][j] = d;
@@ -147,25 +153,96 @@ fn pair_dfs(
     costs
 }
 
-fn pair_dfs_w(
-    graph: &[[[u64; 4]; 4]; GRID_A],
-    stack: &mut Vec<(u64, [usize; 2])>,
+fn dfs_w(
+    room: &[u8],
+    w_map: &[[[u64; 4]; 4]; 128],
+    stack: &mut Vec<[usize; 2]>,
     dists: &mut [[u64; 4]; GRID_A],
+    preds: &mut [[usize; 2]; GRID_A],
+    source: [usize; 2],
+) {
+    stack.push(source);
+    dists[source[0]][source[1]] = 0;
+    while let Some([p, d]) = stack.pop() {
+        let cost = dists[p][d];
+        let neighs = w_map[usize::from(room[p])][d];
+        for (di, neigh_c) in neighs.into_iter().enumerate() {
+            if neigh_c == u64::MAX {
+                continue;
+            }
+
+            let next = if di == d {
+                // fun trick to flip direction index
+                let rdi = di ^ 2;
+                [p.wrapping_add_signed(DIRS[di]), rdi]
+            } else {
+                [p, di]
+            };
+
+            if next[0] < GRID_A {
+                let nd = cost + neigh_c;
+                if nd < dists[next[0]][next[1]] {
+                    if next[0] != p {
+                        preds[next[0]] = [p, d];
+                    }
+                    dists[next[0]][next[1]] = nd;
+                    stack.push(next);
+                }
+            }
+        }
+    }
+}
+
+fn route_gen(
+    room: &[u8],
+    w_map: &[[[u64; 4]; 4]; 128],
+    stack: &mut Vec<[usize; 2]>,
+    dists: &mut [[u64; 4]; GRID_A],
+    preds: &mut [[usize; 2]; GRID_A],
+    routes: &mut [Vec<[u8; 2]>; 6],
     sources: [[usize; 2]; 4],
-) -> [[u64; 4]; 4] {
-    let mut costs = [[u64::MAX; 4]; 4];
+) -> [u64; 6] {
+    let mut costs = [u64::MAX; 6];
+    let mut k = 0;
     for (i, &source) in sources[..3].iter().enumerate() {
-        costs[i][i] = 1;
-        dfs_w(graph, stack, dists, source);
-        for j in i+1..4 {
+        dfs_w(room, w_map, stack, dists, preds, source);
+        for j in i + 1..4 {
             let [pj, dj] = sources[j];
             let d = dists[pj][dj];
-            costs[i][j] = d;
-            costs[j][i] = d;
+            costs[k] = d;
+
+            // build route by running back
+            if d != u64::MAX {
+                let route = &mut routes[k];
+                // estimate of route length
+                route.reserve(32);
+
+                let mut pos = pj;
+                let mut prev_c = room[pj];
+                let mut prev_d = dj;
+                while pos != source[0] {
+                    let [n_c, n_d] = preds[pos];
+                    let d = n_d ^ 2;
+
+                    let [d1, d2] = [d.min(prev_d), d.max(prev_d)];
+                    let p_i = to_id(d1, d2) as u8;
+                    route.push([prev_c, p_i]);
+
+                    pos = n_c;
+                    prev_d = n_d;
+                    prev_c = room[n_c];
+                }
+                let d = source[1];
+
+                let [d1, d2] = [d.min(prev_d), d.max(prev_d)];
+                let p_i = to_id(d1, d2) as u8;
+                route.push([prev_c, p_i]);
+            }
+
+            k += 1;
         }
         dists.fill([u64::MAX; 4]);
     }
-    costs[3][3] = 1;
 
     costs
 }

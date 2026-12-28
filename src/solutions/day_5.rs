@@ -143,11 +143,9 @@ fn div_magic(c: u16, m: u32) -> u16 {
     // a*c << 1 + b*c
     //
     // then >> 2
-
-    let lower = (m & u32::from(u16::MAX)) * u32::from(c) >> 16; // b * c >> 1
-    let upper = (m >> 16) * u32::from(c); // a * c
-    // upper + lower = [ab]*[c] >> 1
-    (upper + lower >> 16) as u16
+    
+    // fits into 64 bit mul so yay
+    ((u64::from(m) * u64::from(c)) >> 32) as u16
 }
 
 impl FunButton {

@@ -37,10 +37,10 @@ Solution | Time
 [Day 6](/src/solutions/day_6.rs)| 11.511 µs
 [Day 7](/src/solutions/day_7.rs)| 40.717 µs
 [Day 8](/src/solutions/day_8.rs)| 129.18 ns
-[Day 9](/src/solutions/day_9.rs)| 1.4253 ms
+[Day 9](/src/solutions/day_9.rs)| 95.652 µs
 [Day 10](/src/solutions/day_10.rs)| 5.1488 ms
 [Day 11](/src/solutions/day_11.rs)| 5.6219 ms
-[Day 12](/src/solutions/day_12.rs)| 1.6777 ms
+[Day 12](/src/solutions/day_12.rs)| 113.13 µs
 
 As you can see, unfortunately, I couldn't get the last few days under the millisecond barrier. This might change at some point.
 
@@ -144,48 +144,57 @@ Since the length is always 16, I can put all the indices into a single float x16
 I use floats since I need the square root operation.
 
 Cleaning up the formulae and downsizing to f32 below $2^{21}$ leads to
-some more gains.
+some more gains.  
 
 Time: 129.18 ns
 
 ### Day 9
 
 Instead of considering each possible trace shape, each tile can
-be thought of as having three possiblilites for each orthogonal
-direction: (connected, not connected or unknown)
+be thought of as having two possiblilites for each orthogonal
+direction: (not connected or unknown)
 
 Thus, I can represent the state of each trace tile as an 8 bit map.
-For each nibble, the bit index corresponds to the direction.
-The lower nibble tells you if that direction has a known state
-(0 if unknown, 1 if known) and the upper nibble tells you that direction
-is connected (1 if connected, 0 if not).
-If a state is known, the equivalent state on the adjacent trace must be the
-same.
+For each pair of bits, the bit index corresponds to the direction.
+01 means not connected and 00 means unknown or connected. "." are therefore all 
+0s and # or \n can be all ones. If the number of 1s in the bitmap is greater 
+than or equal to 2, this means that trace is "determined" i.e not '.' and thus 
+the 0s mean connected. If a trace isn't confirmed, the 0s are unknown. The 
+implicit meaning of the 0s allows me to skip some annoying logic.
 
-From the original trace shapes, each trace must have exactly 2 connected edges
-and two unconnected edges. I can apply this rule to deduce more information:
+All the trace shapes L F J 7 | - have exactly two bits set.
 
-If the number of known directions of a trace is 3, the last one can be
-determined by deduction since if there are already two connections, the unknown
-one must be not connected or if there is only 1, that unknown one is connected.
+For each trace in the grid, it copies the corresponding value from its 
+neighbours. 01 (not connected) can be copied over. However, since 00 has
+a dual meaning. I first check if that trace is determined before copying it.
+I collect the connected and not connected edges into two seperate bitmaps which 
+start as all the opposite so any untouched edges default to the opposite. If
+the connected is a valid shape, I choose it, otherwise I choose to OR 
+the unconnected map which is always correct since 0s have dual meaning.
 
-If the number of known directions is two, then if the knowns are the same, then the unknowns must be the opposite. Otherwise, you cannot deduce anything.
+You can repeatedly apply these rules to the grid until it stops changing.
 
-You can repeatedly apply these rules to the grid, appending neighbours to a bfs queue until the bfs terminates.
+Turn out that part 1 took 97% of the runtime when I used a bfs to 
+propagate updates. Switching to vectorised full passes made it over 16 times 
+faster.
 
 This solves part 1.
 
-For part 2, you can add another rule to the resolver that prohibits edges that would make a loop that does not contain all traces. This is enough to fully determine the rest of the edges by continuing the bfs.
+For part 2, you can add another rule to the resolver that prohibits edges that 
+would make a loop that does not contain all traces. This is enough to fully 
+determine the rest of the edges by dfs.
+
+A trace end table was added to skip traversing the entire trace group every
+time.
+
+You do not even need to keep track of loop size since the last deductions will 
+always be the part 1 rules.
 
 I thought recursive guessing and backtracking was necessary, but I was wrong
 and the simpler approach from above works just fine for all the inputs I've
 tested.
 
-I excessively use bit twiddling tricks due to my choice to use the bitmaps to represent each trace. This *might* have been a bad idea as this makes some operations slower so I might swap them out for something faster but less space efficient.
-
-Other things have not been fully optimised so this could get better.
-
-Time: 1.4253 ms
+Time: 95.652 µs
 
 ### Day 10
 
@@ -261,7 +270,17 @@ Dijkstra with a simple dfs which is much faster. The Hashmap that stored
 calculated weights of each room was replaced by an array since the ids of every
 room are single characters so there are few possibilities.
 
-I might see if multithreading finding the weights of the rooms leads to any
-speedup.
+Yet another thing to notice is that the first recursive version of each room never 
+has connections across it that are not in the mundane. By induction, you can show 
+that this property holds for all recursive expansions since this prevents new 
+paths being formed in higher recursive levels. This in turn, means that a route is 
+the same for all recursive levels if it exists.
 
-Time: 1.6777 ms
+Therefore, I only need to find the path once in the first recursive expansion for each
+room type and then I can reuse it for all the higher expansions.
+
+I switched back to a top down approach to skip unnecessary rooms and dead ends.
+
+I multithreaded some things but the path generator could be better.
+
+Time: 113.13 µs
