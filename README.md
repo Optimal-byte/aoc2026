@@ -34,7 +34,7 @@ Solution | Time
 [Day 3](/src/solutions/day_3.rs)| 111.17 µs
 [Day 4](/src/solutions/day_4.rs)| 36.652 µs
 [Day 5](/src/solutions/day_5.rs)| 70.910 µs
-[Day 6](/src/solutions/day_6.rs)| 11.511 µs
+[Day 6](/src/solutions/day_6.rs)| 10.988 µs
 [Day 7](/src/solutions/day_7.rs)| 40.717 µs
 [Day 8](/src/solutions/day_8.rs)| 129.18 ns
 [Day 9](/src/solutions/day_9.rs)| 95.652 µs
@@ -117,7 +117,7 @@ tower 2026.
 
 Today input parsing is not vectorised since the lines are of variable length and so are the numbers.
 
-Time: 11.511 µs
+Time: 10.988 µs
 
 
 ### Day 7

@@ -68,7 +68,7 @@ pub fn solve(inp: &str) -> (usize, String) {
             }
 
             // don't actually need to build whole grid
-            if y > center_pos - 1 && seen[1] && seen[2] && seen[3] {
+            if y > center_pos && seen[1] & seen[2] & seen[3] {
                 break 'outer;
             }
         }
@@ -98,21 +98,21 @@ pub fn solve(inp: &str) -> (usize, String) {
     // inverse
     let [k, l, m, n] = [n, -l, -m, k];
     let det = k * n - l * m;
-    let det_s = det.signum();
 
     // this is M
-    // we know all coefficients should be 0, 1 or -1 so we can normalise the determinant and entries
+    // all entries should be 0, 1 or -1 since this transformation doesn't stretch or scale
     let [a, b, c, d] = [
-        (w_2[0] * k + v_2[0] * l).signum(),
-        (w_2[0] * m + v_2[0] * n).signum(),
-        (w_2[1] * k + v_2[1] * l).signum(),
-        (w_2[1] * m + v_2[1] * n).signum(),
+        (w_2[0] * k + v_2[0] * l),
+        (w_2[0] * m + v_2[0] * n),
+        (w_2[1] * k + v_2[1] * l),
+        (w_2[1] * m + v_2[1] * n),
     ]
-    .map(|e| e * det_s);
+    .map(|e| (e * det).signum());
+    // should be division but I only care about sign or if it is 0.
 
     // We don't even need c since we can use the same trick to cancel c out again.
-    // o-q1 = T(a-p1)
-    // o = T(a-p1)+q1
+    // r-q1 = M(a-p1)
+    // r = M(a-p1)+q1
 
     let [ay, ax] = inv_grid[2026].map(isize::from);
     let [ay_p1, ax_p1] = [ay - p1y, ax - p1x];
