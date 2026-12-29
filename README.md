@@ -40,7 +40,7 @@ Solution | Time
 [Day 9](/src/solutions/day_9.rs)| 95.652 µs
 [Day 10](/src/solutions/day_10.rs)| 5.1488 ms
 [Day 11](/src/solutions/day_11.rs)| 5.6219 ms
-[Day 12](/src/solutions/day_12.rs)| 113.13 µs
+[Day 12](/src/solutions/day_12.rs)| 96.182 µs
 
 As you can see, unfortunately, I couldn't get the last few days under the millisecond barrier. This might change at some point.
 
@@ -271,16 +271,28 @@ calculated weights of each room was replaced by an array since the ids of every
 room are single characters so there are few possibilities.
 
 Yet another thing to notice is that the first recursive version of each room never 
-has connections across it that are not in the mundane. By induction, you can show 
-that this property holds for all recursive expansions since this prevents new 
-paths being formed in higher recursive levels. This in turn, means that a route is 
-the same for all recursive levels if it exists.
+has connections across it that are not in the mundane.
+
+By induction, you can show that this property holds for all recursive expansions since this 
+prevents new paths being formed in higher recursive levels. This in turn, means that a 
+route is the same for all recursive levels if it exists. This inductive reasoning also 
+justifies the previous assumptions I made since these properties only need to hold for the 
+base case.
+
+i.e. For mudane -> recursive 1:
+* There are 4 entrances, 1 in the centre of each wall for every room type. (Note that in 
+rec 1 there are technically more but all of them are dead ends. Only the centre of each 
+wall is not a dead end)
+* There is 0 or 1 routes between each pair of entrances.
+* Recursive room 1 never has a route between a pair of entrances that is not present in
+the mundane.
 
 Therefore, I only need to find the path once in the first recursive expansion for each
 room type and then I can reuse it for all the higher expansions.
 
 I switched back to a top down approach to skip unnecessary rooms and dead ends.
 
-I multithreaded some things but the path generator could be better.
+I multithreaded finding the paths and improved the weighted dfs to reduce distance map 
+size.
 
-Time: 113.13 µs
+Time: 96.182 µs
