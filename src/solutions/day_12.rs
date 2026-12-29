@@ -187,7 +187,7 @@ fn dfs_w(
 
             // Only one way to each node so I don't have to check previous distance
             let n_cost = cost + neigh_c;
-            dists[next[0] + GRID_W] = n_cost;
+            dists[next[0].wrapping_add(GRID_W)] = n_cost;
             if next[0] < GRID_A {
                 preds[next[0]] = [p, di];
                 stack.push(next);
