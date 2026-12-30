@@ -39,10 +39,12 @@ Solution | Time
 [Day 8](/src/solutions/day_8.rs)| 129.18 ns
 [Day 9](/src/solutions/day_9.rs)| 95.652 µs
 [Day 10](/src/solutions/day_10.rs)| 5.1488 ms
-[Day 11](/src/solutions/day_11.rs)| 5.6219 ms
+[Day 11](/src/solutions/day_11.rs)| 11.693 µs
 [Day 12](/src/solutions/day_12.rs)| 96.182 µs
 
-As you can see, unfortunately, I couldn't get the last few days under the millisecond barrier. This might change at some point.
+As you can see, all but one day has fallen under millisecond barrier. A better heuristic for A* might do the trick.
+
+In fact all but Day 3 and 10 execute in under 100 µs.
 
 ### Day 1
 Since all numbers in the input are 3 digits long and seperated by newlines, this makes it very easy to vectorise parsing the input into integers. Then I simply have a frequency counting array of length 1000 which records how many times a given number appears. Then I iterate through it keeping track of the three most common and least common numbers in two small arrays. Then, they are multiplied to get the part 1 and 2 solutions.
@@ -216,9 +218,9 @@ This is still slow so I replaced the binary heap with a bucket queue since the
 distance values are small and each step only has weight 1.
 
 Then for the cases with more than two robots, I improved the heuristic by doing
-a bfs with every pair of robots resulting in a distance map for every pair of
-robots. The improved heuristic is simply the max of the values of a position
-for every pair of robots.
+a reversed bfs with every pair of robots resulting in a distance map for every 
+pair of robots. The improved heuristic is simply the max of the values of a 
+position for every pair of robots.
 
 In the case of two robots there are few enough states that I can convert the
 state into an index and use a Vec instead of a Hashmap to store distances.
@@ -231,11 +233,39 @@ Time: 5.1488 ms
 
 Part one was another trivial implementation problem.
 
-Part two can be solved by doing a bfs (applying the intructions in reverse) to "ranges" instead of dealing with single numbers. After each (reverse) instruction, I merge any adjacent ranges. This works but my range list grows to
-132,648 ranges. Perhaps, there is a better way?
+Part two can be solved by doing a bfs (applying the intructions in reverse) to 
+"ranges" instead of dealing with single numbers. After each (reverse) 
+instruction, I merge any adjacent ranges. This works but my range list still 
+grows exponentially to 132,648 ranges. Perhaps, there is a better way?
 
-Time: 5.6219 ms
+Turns out going backwards is not always better:
 
+A forward pass starting with the range of all integers $\mathbb{Z}$:
+
+Conditionals split ranges.
+Ranges of the integers shift or reflect and shift at every instruction.
+
+Sometimes this causes some ranges to overlap. A new range is created where they 
+overlap with the sum of the counts of the ranges that overlapped.
+
+The range list grows linearly here with every conditional.
+
+The final answer is just the count of the range that contains 2026.
+
+Another improvement on top of this is storing only the bounds of the ranges  
+coupled with the step at that bound.
+This trivialises the range merging/splitting step.
+
+This solution runs over 400 times faster compared to the reverse bfs.
+
+This is linear because each branch can only add two bounds: b1, b2
+which are where the conditional split a range.
+
+The final bounds list had many repeated 2026 and 2027 due to how the input is 
+structured so adding an extra check to merge repeated bounds in the range 
+merger saved some more time. 
+
+Time: 11.693 µs
 
 ### Day 12
 
@@ -292,7 +322,7 @@ room type and then I can reuse it for all the higher expansions.
 
 I switched back to a top down approach to skip unnecessary rooms and dead ends.
 
-I multithreaded finding the paths and improved the weighted dfs to reduce distance map 
+I multithreaded finding the paths and improved the weighted dfs to reduce the distance map 
 size.
 
 Time: 96.182 µs

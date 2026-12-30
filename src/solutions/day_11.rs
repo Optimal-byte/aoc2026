@@ -21,34 +21,6 @@ impl Branch {
             _ => n,
         }
     }
-
-    fn rev_range(&self, (lo, hi): (i64, i64), out: &mut Vec<(i64, i64)>) {
-        match self {
-            Branch::Lt(c, i) => {
-                let (p_lo, p_hi) = i.invert_r(lo, hi);
-                let p_hi = p_hi.min(*c - 1); // n < c
-                if p_lo <= p_hi {
-                    out.push((p_lo, p_hi));
-                }
-                let s_lo = lo.max(*c); // skipped: n >= c (n == m)
-                if s_lo <= hi {
-                    out.push((s_lo, hi));
-                }
-            }
-            Branch::Gt(c, i) => {
-                let (p_lo, p_hi) = i.invert_r(lo, hi);
-                let p_lo = p_lo.max(*c + 1); // n > c
-                if p_lo <= p_hi {
-                    out.push((p_lo, p_hi));
-                }
-                let s_hi = hi.min(*c); // skipped: n <= c (n == m)
-                if lo <= s_hi {
-                    out.push((lo, s_hi));
-                }
-            }
-            Branch::Un(i) => out.push(i.invert_r(lo, hi)),
-        }
-    }
 }
 
 impl Instruct {
@@ -61,13 +33,33 @@ impl Instruct {
     }
 
     #[inline]
-    fn invert_r(&self, lo: i64, hi: i64) -> (i64, i64) {
+    fn apply_whole_range(&self, steps: &mut Vec<[i64; 2]>, temp: &mut Vec<[i64; 2]>) {
         match self {
-            Instruct::Inc(a) => (lo - *a, hi - *a),
-            Instruct::Sub(a) => (*a - hi, *a - lo),
+            &Instruct::Inc(n) => temp.extend(steps.drain(..).map(|[b, s]| [b + n, s])),
+            // inverting non inclusive to inclusive or vice versa requires adding 1
+            &Instruct::Sub(n) => temp.extend(steps.drain(..).rev().map(|[b, s]| [n - b + 1, -s])),
         }
     }
+
+    // applies to it2 and merges with it1 into temp
+    #[inline]
+    fn apply_merge_range<'a>(
+        &self,
+        it1: impl Iterator<Item = &'a [i64; 2]>,
+        it2: impl Iterator<Item = &'a [i64; 2]> + DoubleEndedIterator,
+        temp: &mut Vec<[i64; 2]>,
+    ) {
+        match self {
+            &Instruct::Inc(n) => merge_order(it1, it2.map(|&[b, s]| [b + n, s]), temp),
+            &Instruct::Sub(n) => merge_order(it1, it2.rev().map(|&[b, s]| [n - b + 1, -s]), temp),
+        };
+    }
 }
+
+// saturating maths is annoying and suboptimal so this should be far enough from numeric bounds to prevent overflow/underflow
+// but also far enough from 0 to act effectively as +infinity and -infinity.
+const POS_INF: i64 = i64::MAX / 2 + 2;
+const NEG_INF: i64 = i64::MIN / 2;
 
 pub fn solve(inp: &str) -> (i64, i64) {
     let inp = inp.as_bytes();
@@ -109,31 +101,78 @@ pub fn solve(inp: &str) -> (i64, i64) {
         out = intruct.apply(out);
     }
 
-    let mut ms = vec![(2026, 2026)];
-    let mut temp = Vec::new();
-    for instruct in prog.iter().rev() {
-        for m in ms.drain(..) {
-            instruct.rev_range(m, &mut temp);
-        }
-
-        temp.sort_unstable();
-        for (lo, hi) in temp.drain(..) {
-            if let Some(last) = ms.last_mut() {
-                if lo <= last.1 + 1 {
-                    last.1 = last.1.max(hi);
-                    continue;
-                }
-            }
-            ms.push((lo, hi));
-        }
-    }
-
-    let mut out2 = 0;
-    for (lo, hi) in ms {
-        out2 += hi - lo + 1;
-    }
-
-    
+    let out2 = forward_range(2026, &prog);
 
     (out, out2)
+}
+
+fn forward_range(num: i64, prog: &[Branch]) -> i64 {
+    // upper bound on step count
+    let mut steps = Vec::with_capacity(2 * (prog.len() + 1));
+    let mut temp = Vec::with_capacity(2 * (prog.len() + 1));
+    
+    // starts with the range of all integers
+    // note that ranges are half-open like: [start, end) 
+    steps.extend([[NEG_INF, 1], [POS_INF, -1]]);
+
+    for o_instruct in prog.iter() {
+        match o_instruct {
+            Branch::Un(instruct) => instruct.apply_whole_range(&mut steps, &mut temp),
+            Branch::Lt(n, instruct) => {
+                let (count, i) = get_count_at(*n, &steps);
+                let [b1, b2] = [[*n, count], [*n, -count]];
+                let it1 = once(&b1).chain(&steps[i..]);
+                let it2 = steps[..i].iter().chain(once(&b2));
+                instruct.apply_merge_range(it1, it2, &mut temp);
+                steps.clear();
+            }
+            Branch::Gt(n, instruct) => {
+                let (count, i) = get_count_at(*n, &steps);
+                let [b1, b2] = [[*n + 1, -count], [*n + 1, count]];
+                let it1 = steps[..i].iter().chain(once(&b1));
+                let it2 = once(&b2).chain(&steps[i..]);
+                instruct.apply_merge_range(it1, it2, &mut temp);
+                steps.clear();
+            }
+        }
+
+        [steps, temp] = [temp, steps];
+    }
+
+    get_count_at(num, &steps).0
+}
+
+#[inline]
+fn merge_order<'a>(
+    it1: impl Iterator<Item = &'a [i64; 2]>,
+    it2: impl Iterator<Item = [i64; 2]>,
+    temp: &mut Vec<[i64; 2]>,
+) {
+    let mut it1 = it1.peekable();
+    let mut it2 = it2.peekable();
+    while let (Some(a), Some(b)) = (it1.peek(), it2.peek()) {
+        let next = if a[0] < b[0] {
+            *it1.next().unwrap()
+        } else {
+            it2.next().unwrap()
+        };
+        if let Some(inn) = temp.last_mut() && inn[0] == next[0] {
+            inn[1] += next[1];
+        } else {
+            temp.push(next);
+        }
+    }
+    temp.extend(it1);
+    temp.extend(it2);
+}
+
+#[inline]
+fn get_count_at(num: i64, steps: &[[i64; 2]]) -> (i64, usize) {
+    let mut c = 0;
+    let mut i = 0;
+    while num >= steps[i][0] {
+        c += steps[i][1];
+        i += 1;
+    }
+    (c, i)
 }
