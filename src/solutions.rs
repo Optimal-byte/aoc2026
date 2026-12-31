@@ -1,7 +1,7 @@
 use std::array;
-use std::iter::once;
 use std::cmp::Ordering::*;
 use std::collections::HashMap;
+use std::iter::once;
 use std::simd::{StdFloat, prelude::*};
 use std::sync::atomic;
 use utils::*;

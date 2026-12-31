@@ -77,12 +77,7 @@ pub fn solve(inp: &str) -> (u32, u32) {
 
         let mut n_l = 0;
         for button in buttons.iter() {
-            for &n in lvl {
-                let n2 = button.execute(n);
-                empty[n_l] = n2;
-                n_l += usize::from(!seen[usize::from(n2)]);
-                seen[usize::from(n2)] = true;
-            }
+            button.execute(lvl, empty, &mut seen, &mut n_l);
         }
 
         r.start = r.end;
@@ -120,23 +115,23 @@ pub fn solve(inp: &str) -> (u32, u32) {
 
 #[derive(Clone, Copy)]
 enum FunButton {
-    Number(u8),
-    Mul(u8),
-    Div(u32),
+    Number(u32),
+    Mul(u32),
+    Div(u64),
     Replace(&'static [[u8; 2]; 10_000]),
     Octal,
     Del,
 }
 
 #[inline]
-fn magic(div: u16) -> u32 {
+fn magic(div: u16) -> u64 {
     assert!(div != 0, "Cannot divide by 0");
 
-    u32::MAX.div_ceil(u32::from(div))
+    u64::from(u32::MAX.div_ceil(u32::from(div)))
 }
 
 #[inline]
-fn div_magic(c: u16, m: u32) -> u16 {
+fn div_magic(c: u16, m: u64) -> u16 {
     //      a       b
     // x            c
     // ---------------
@@ -145,7 +140,7 @@ fn div_magic(c: u16, m: u32) -> u16 {
     // then >> 2
     
     // fits into 64 bit mul so yay
-    ((u64::from(m) * u64::from(c)) >> 32) as u16
+    ((m * u64::from(c)) >> 32) as u16
 }
 
 impl FunButton {
@@ -154,9 +149,9 @@ impl FunButton {
         match button[0] {
             b'o' => Self::Octal,
             b'b' => Self::Del,
-            b'*' => Self::Mul(button[1] - b'0'),
+            b'*' => Self::Mul(u32::from(button[1] - b'0')),
             b'/' => Self::Div(magic(u16::from(button[1] - b'0'))),
-            _ if button.len() == 1 => Self::Number(button[0] - b'0'),
+            _ if button.len() == 1 => Self::Number(u32::from(button[0] - b'0')),
             _ => Self::Replace(
                 &REPLACE_LUT[usize::from(button[0] - b'0')][usize::from(button[3] - b'0')],
             ),
@@ -164,14 +159,85 @@ impl FunButton {
     }
 
     #[inline]
-    fn execute(&self, n: u16) -> u16 {
+    fn execute(&self, ns: &[u16], empty: &mut [u16], seen: &mut [bool; 10_001], n_l: &mut usize) {
+        macro_rules! simd_and_rem_loop {
+            ( $width:literal, $v_name:ident = $v_cap:expr, $name:ident = $cap:expr, |$v:ident| $v_expr:expr, |$r:ident| $s_expr:expr ) => {
+                let $v_name = $v_cap;
+                let $name = $cap;
+                let (vs, rs) = ns.as_chunks::<$width>();
+                for v in vs {
+                    let $v = Simd::<u16, $width>::from_slice(v);
+                    let res = $v_expr;
+                    for n in res.to_array() {
+                        add_t(n, empty, seen, n_l);
+                    }
+                }
+                for &$r in rs {
+                    let n = $s_expr;
+                    add_t(n, empty, seen, n_l);
+                }
+            };
+        }
         match self {
-            FunButton::Number(b) => (u32::from(n) * 10 + u32::from(*b)).min(10_000) as u16,
-            FunButton::Mul(b) => (u32::from(n) * u32::from(*b)).min(10_000) as u16,
-            FunButton::Div(m) => div_magic(n, *m),
-            FunButton::Replace(map) => u16::from_le_bytes(map[usize::from(n)]),
-            FunButton::Octal => OCTAL_LUT[usize::from(n)],
-            FunButton::Del => n / 10,
+            &FunButton::Number(b) => {
+                simd_and_rem_loop!{
+                    16,
+                    v_b = u32x16::splat(b),
+                    b = b,
+                    |v| (v.cast() * Simd::splat(10u32) + v_b).simd_min(Simd::splat(10_000)).cast(),
+                    |r| (u32::from(r) * 10 + b).min(10_000) as u16
+                };
+            },
+            &FunButton::Mul(b) => {
+                simd_and_rem_loop!{
+                    16,
+                    v_b = u32x16::splat(b),
+                    b = b,
+                    |v| (v.cast() * v_b).simd_min(Simd::splat(10_000)).cast(),
+                    |r| (u32::from(r) * b).min(10_000) as u16
+                }
+            },
+            &FunButton::Div(m) => {
+                simd_and_rem_loop!{
+                    8,
+                    m_v = u64x8::splat(m),
+                    m = m,
+                    |v| (v.cast() * m_v >> 32).cast(),
+                    |r| div_magic(r, m)
+                }
+            },
+            &FunButton::Replace(map) => {
+                for &n in ns {
+                    let n = u16::from_le_bytes(map[usize::from(n)]);
+                    add_t(n, empty, seen, n_l);
+                }
+            },
+            FunButton::Octal => {
+                simd_and_rem_loop!{
+                    32,
+                    _a = (),
+                    _b = (),
+                    |v| u16x32::gather_or_default(&OCTAL_LUT, v.cast()),
+                    |r| OCTAL_LUT[usize::from(r)]
+                }
+            },
+            // division by 10 will be optimised by compiler
+            FunButton::Del => {
+                simd_and_rem_loop!{
+                    32,
+                    v_10 = Simd::splat(10),
+                    _a = (),
+                    |v| v / v_10,
+                    |r| r / 10
+                }
+            },
         }
     }
+}
+
+#[inline]
+fn add_t(n: u16, empty: &mut [u16], seen: &mut [bool; 10_001], n_l: &mut usize) {
+    empty[*n_l] = n;
+    *n_l += usize::from(!seen[usize::from(n)]);
+    seen[usize::from(n)] = true;
 }

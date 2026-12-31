@@ -29,11 +29,11 @@ Often, comments are a rare thing in my code so I will attempt to explain the alg
 #### Summary
 Solution | Time
  --- | ---
-[Day 1](/src/solutions/day_1.rs)| 1.3538 µs
+[Day 1](/src/solutions/day_1.rs)| 1.1358 µs
 [Day 2](/src/solutions/day_2.rs)| 305.23 ns
 [Day 3](/src/solutions/day_3.rs)| 111.17 µs
 [Day 4](/src/solutions/day_4.rs)| 36.652 µs
-[Day 5](/src/solutions/day_5.rs)| 70.910 µs
+[Day 5](/src/solutions/day_5.rs)| 46.461 µs
 [Day 6](/src/solutions/day_6.rs)| 10.988 µs
 [Day 7](/src/solutions/day_7.rs)| 40.717 µs
 [Day 8](/src/solutions/day_8.rs)| 129.18 ns
@@ -49,7 +49,9 @@ In fact all but Day 3 and 10 execute in under 100 µs.
 ### Day 1
 Since all numbers in the input are 3 digits long and seperated by newlines, this makes it very easy to vectorise parsing the input into integers. Then I simply have a frequency counting array of length 1000 which records how many times a given number appears. Then I iterate through it keeping track of the three most common and least common numbers in two small arrays. Then, they are multiplied to get the part 1 and 2 solutions.
 
-Time: 1.3538 µs
+Cleaned up vectorised parsing with some deinterleaves
+
+Time: 1.1358 µs
 
 ### Day 2
 
@@ -97,9 +99,15 @@ This was a simple bfs day. The parsing is quite simple. I just converted the but
 
 I just add up the numbers in the bfs array to get the solutions.
 
-Some improvements were: adding a large swap lookup table since the swap operation is slow, adding and octal lookup table for the same reason, and converting the division button into multiplication, shifts and addition with a "magic" number, using a bfs array instead of a Vec.  
+Some improvements were: adding a large swap lookup table since the swap 
+operation is slow, adding and octal lookup table for the same reason, and 
+converting the division button into a single 64 bit mul with a "magic" number, 
+using a bfs array instead of a Vec.
 
-Time: 70.910 µs
+I manually vectorised the button executor since the compiler's 
+autovectorisation was temperamental.
+
+Time: 46.461 µs
 
 ### Day 6
 
